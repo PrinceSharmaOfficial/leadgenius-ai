@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "cd server && npm ci --include=dev && cd ../client && npm ci --include=dev",
   "buildCommand": "cd server && npm run build && cd ../client && npm run build",
