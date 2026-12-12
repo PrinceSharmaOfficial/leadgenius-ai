@@ -50,7 +50,8 @@ function getGateway(): GeminiGateway {
     return customGateway;
   }
 
-  if (!env.GEMINI_API_KEY) {
+  const apiKey = env.GEMINI_API_KEY?.trim().replace(/^['"]|['"]$/g, '');
+  if (!apiKey) {
     throw new AppError(
       'Google Gemini API key is not configured on the server (GEMINI_API_KEY).',
       503,
@@ -58,30 +59,37 @@ function getGateway(): GeminiGateway {
     );
   }
 
-  const client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  const client = new GoogleGenAI({ apiKey });
 
   return {
     async generateJson({ systemInstruction, prompt }) {
-      const response = await client.models.generateContent({
-        model: AI_MODEL,
-        contents: prompt,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          temperature: 0.3,
-        },
-      });
+      try {
+        const response = await client.models.generateContent({
+          model: AI_MODEL,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            temperature: 0.3,
+          },
+        });
 
-      return {
-        text: response.text ?? '',
-        usage: response.usageMetadata
-          ? {
-              promptTokenCount: response.usageMetadata.promptTokenCount,
-              candidatesTokenCount: response.usageMetadata.candidatesTokenCount,
-              totalTokenCount: response.usageMetadata.totalTokenCount,
-            }
-          : undefined,
-      };
+        return {
+          text: response.text ?? '',
+          usage: response.usageMetadata
+            ? {
+                promptTokenCount: response.usageMetadata.promptTokenCount,
+                candidatesTokenCount: response.usageMetadata.candidatesTokenCount,
+                totalTokenCount: response.usageMetadata.totalTokenCount,
+              }
+            : undefined,
+        };
+      } catch (err) {
+        const rawMessage = err instanceof Error ? err.message : 'Unknown Gemini API error';
+        const safeMessage = redactSensitiveText(rawMessage).slice(0, 300);
+        console.error('[ai] Gemini API call failed:', safeMessage);
+        throw new AppError(`Gemini API error: ${safeMessage}`, 502, 'AI_UPSTREAM_ERROR');
+      }
     },
   };
 }
@@ -91,6 +99,7 @@ export function redactSensitiveText(input: string): string {
     .replace(/\b(?:\d[ -]*?){13,16}\b/g, '[REDACTED_CARD]')
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED_TOKEN]')
     .replace(/AIza[0-9A-Za-z\-_]{20,}/g, '[REDACTED_API_KEY]')
+    .replace(/AQ\.[0-9A-Za-z\-_]{20,}/g, '[REDACTED_API_KEY]')
     .replace(/sk_[a-zA-Z0-9_]{16,}/g, '[REDACTED_SECRET]');
 }
 
