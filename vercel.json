@@ -1,8 +1,8 @@
-{
+﻿{
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd server && npm ci && npm run build && cd ../client && npm ci && npm run build",
+  "installCommand": "cd server && npm ci --include=dev && cd ../client && npm ci --include=dev",
+  "buildCommand": "cd server && npm run build && cd ../client && npm run build",
   "outputDirectory": "client/dist",
-  "installCommand": "cd server && npm ci && cd ../client && npm ci",
   "functions": {
     "api/index.ts": {
       "maxDuration": 30
