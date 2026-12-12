@@ -12,7 +12,6 @@ function sanitizeValue(value: unknown): unknown {
   if (value !== null && typeof value === 'object') {
     const cleanObj: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-      // Prevent MongoDB operator injection ($gt, $ne, $where, etc.) and dotted path injection
       if (key.startsWith('$') || key.includes('.')) {
         continue;
       }
@@ -24,15 +23,38 @@ function sanitizeValue(value: unknown): unknown {
   return value;
 }
 
+function sanitizeObjectInPlace(target: Record<string, unknown>): void {
+  for (const key of Object.keys(target)) {
+    if (key.startsWith('$') || key.includes('.')) {
+      delete target[key];
+    } else {
+      target[key] = sanitizeValue(target[key]);
+    }
+  }
+}
+
 export function sanitizeRequest(req: Request, _res: Response, next: NextFunction): void {
-  if (req.body && typeof req.body === 'object') {
+  if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
+    sanitizeObjectInPlace(req.body as Record<string, unknown>);
+  } else if (Array.isArray(req.body)) {
     req.body = sanitizeValue(req.body);
   }
+
   if (req.query && typeof req.query === 'object') {
-    req.query = sanitizeValue(req.query) as Request['query'];
+    try {
+      sanitizeObjectInPlace(req.query as Record<string, unknown>);
+    } catch {
+      // Serverless runtimes can expose req.query as a read-only getter
+    }
   }
+
   if (req.params && typeof req.params === 'object') {
-    req.params = sanitizeValue(req.params) as Request['params'];
+    try {
+      sanitizeObjectInPlace(req.params as Record<string, unknown>);
+    } catch {
+      // Ignore if params is non-configurable
+    }
   }
+
   next();
 }

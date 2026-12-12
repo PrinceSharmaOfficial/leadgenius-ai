@@ -3,10 +3,21 @@ import { z } from 'zod';
 
 dotenv.config();
 
+function normalizeClientUrl(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
+  if (!cleaned) return undefined;
+  if (/^https?:\/\//i.test(cleaned)) return cleaned;
+  return `https://${cleaned}`;
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
-  CLIENT_URL: z.string().url().default('http://localhost:5173'),
+  CLIENT_URL: z.preprocess(
+    normalizeClientUrl,
+    z.string().url().default('http://localhost:5173')
+  ),
   MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/leadgenius_ai'),
   JWT_ACCESS_SECRET: z
     .string()
